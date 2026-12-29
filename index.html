@@ -4,6 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Yuz tahlili</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Yuz tahlili">
 <style>
 :root{color-scheme:light dark;--bg:#eef2f6;--card:#fff;--ink:#14213d;--soft:#566079;--acc:#1f5eff}
 @media (prefers-color-scheme:dark){:root{--bg:#0f1728;--card:#1a2540;--ink:#edf1fa;--soft:#aab4cc;--acc:#6e97ff}}
@@ -44,6 +46,7 @@ $('b').onclick=async()=>{
     $('s').textContent='Model yuklanmoqda…';
     await faceapi.nets.tinyFaceDetector.loadFromUri(URL_M);
     await faceapi.nets.ageGenderNet.loadFromUri(URL_M);
+    await faceapi.nets.faceExpressionNet.loadFromUri(URL_M);
     $('b').hidden=true;
     loop();
   }catch(e){
@@ -53,7 +56,7 @@ $('b').onclick=async()=>{
 };
 async function loop(){
   try{
-    const r=await faceapi.detectSingleFace(v,new faceapi.TinyFaceDetectorOptions({inputSize:416})).withAgeAndGender();
+    const r=await faceapi.detectSingleFace(v,new faceapi.TinyFaceDetectorOptions({inputSize:416})).withFaceExpressions().withAgeAndGender();
     c.width=v.videoWidth; c.height=v.videoHeight;
     const x=c.getContext('2d');
     if(r){
@@ -63,11 +66,13 @@ async function loop(){
       ages.push(r.age); if(ages.length>30) ages.shift();
       const sorted=[...ages].sort((a,b)=>a-b);
       const age=Math.round(sorted[Math.floor(sorted.length/2)]);
-      const lines=['Yosh: ~'+age,'Yil: ~'+(new Date().getFullYear()-age),
+      const names={neutral:'xotirjam',happy:'xursand',sad:'xafa',angry:'g‘azablangan',fearful:'qo‘rqqan',disgusted:'jirkangan',surprised:'hayron'};
+      const [mood,p]=Object.entries(r.expressions).sort((a,b)=>b[1]-a[1])[0];
+      const lines=['Ifoda: '+(p<0.5?'aniq emas':names[mood]),'Yosh: ~'+age,'Yil: ~'+(new Date().getFullYear()-age),
         'Jins: '+(r.genderProbability<0.7?'aniq emas':(r.gender==='male'?'erkak':'ayol'))];
       const f=Math.max(16,Math.round(c.width/32));
       x.font='600 '+f+'px system-ui';
-      const w=Math.max(...lines.map(t=>x.measureText(t).width))+f, h=f*1.35*3+f*.6;
+      const w=Math.max(...lines.map(t=>x.measureText(t).width))+f, h=f*1.35*lines.length+f*.6;
       let lx=bx+b.width+8, ly=b.y;
       if(lx+w>c.width) lx=bx-w-8;
       if(lx<0){ lx=Math.max(0,Math.min(bx,c.width-w)); ly=b.y+b.height+8; }
