@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Yuz tahlili</title>
+<style>
+:root{color-scheme:light dark;--bg:#eef2f6;--card:#fff;--ink:#14213d;--soft:#566079;--acc:#1f5eff}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1728;--card:#1a2540;--ink:#edf1fa;--soft:#aab4cc;--acc:#6e97ff}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif;padding:max(16px,env(safe-area-inset-top)) 16px 32px}
+main{max-width:520px;margin:auto}
+h1{font-size:1.6rem;margin:0 0 12px}
+.cam{position:relative;background:#000;border-radius:16px;overflow:hidden;min-height:240px}
+video,canvas{display:block;width:100%;transform:scaleX(-1)}
+canvas{position:absolute;inset:0;height:100%}
+button{width:100%;margin:12px 0;padding:14px;border:0;border-radius:12px;background:var(--acc);color:#fff;font:600 1rem system-ui}
+dl{background:var(--card);border-radius:16px;padding:4px 16px;margin:0}
+dl div{display:flex;justify-content:space-between;gap:12px;padding:12px 0}
+dt{color:var(--soft)}dd{margin:0;font-weight:700;text-align:right}
+p{color:var(--soft);font-size:.9rem}
+</style>
+</head>
+<body>
+<main>
+<h1>Yuz tahlili</h1>
+<div class="cam"><video id="v" autoplay muted playsinline></video><canvas id="c"></canvas></div>
+<button id="b">Kamerani yoqish</button>
+<p id="s" role="status">Yorug‘ joyda kameraga to‘g‘ri qarang.</p>
+<dl>
+<div><dt>Taxminiy yosh</dt><dd id="age">–</dd></div>
+<div><dt>Taxminiy tug‘ilgan yil</dt><dd id="year">–</dd></div>
+<div><dt>Jins (taxmin)</dt><dd id="sex">–</dd></div>
+<div><dt>Bo‘y</dt><dd>Yuzdan aniqlab bo‘lmaydi</dd></div>
+</dl>
+<p>Natijalar taxminiy va bir necha yoshga xato bo‘lishi mumkin. Rasm qurilmangizdan tashqariga yuborilmaydi.</p>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.15/dist/face-api.js"></script>
+<script>
+const $=id=>document.getElementById(id), v=$('v'), c=$('c');
+const URL_M='https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.15/model/';
+let ages=[];
+$('b').onclick=async()=>{
+  $('b').disabled=true;
+  try{
+    $('s').textContent='Kamera ochilmoqda…';
+    v.srcObject=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user'},audio:false});
+    await v.play();
+    $('s').textContent='Model yuklanmoqda…';
+    await faceapi.nets.tinyFaceDetector.loadFromUri(URL_M);
+    await faceapi.nets.ageGenderNet.loadFromUri(URL_M);
+    $('b').hidden=true;
+    loop();
+  }catch(e){
+    $('s').textContent='Ishga tushmadi. Kameraga ruxsat bering va internetni tekshiring. ('+e.message+')';
+    $('b').disabled=false;
+  }
+};
+async function loop(){
+  try{
+    const r=await faceapi.detectSingleFace(v,new faceapi.TinyFaceDetectorOptions({inputSize:416})).withAgeAndGender();
+    c.width=v.videoWidth; c.height=v.videoHeight;
+    const x=c.getContext('2d');
+    if(r){
+      const b=r.detection.box;
+      x.strokeStyle='#6e97ff'; x.lineWidth=4; x.strokeRect(b.x,b.y,b.width,b.height);
+      ages.push(r.age); if(ages.length>30) ages.shift();
+      const sorted=[...ages].sort((a,b)=>a-b);
+      const age=Math.round(sorted[Math.floor(sorted.length/2)]);
+      $('age').textContent=age+' yosh atrofida';
+      $('year').textContent=new Date().getFullYear()-age;
+      $('sex').textContent=r.genderProbability<0.7?'Aniq emas':(r.gender==='male'?'Erkak':'Ayol');
+      $('s').textContent='Yuz topildi.';
+    }else{
+      ages=[];
+      ['age','year','sex'].forEach(i=>$(i).textContent='–');
+      $('s').textContent='Yuz ko‘rinmayapti.';
+    }
+  }catch(e){ $('s').textContent='Tahlilda xato: '+e.message; }
+  setTimeout(loop,200);
+}
+</script>
+</body>
+</html>
